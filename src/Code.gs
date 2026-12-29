@@ -7,7 +7,8 @@ const TZ = 'Asia/Ho_Chi_Minh';
 const S_ITEM = 'Đồ đạc', S_ROOM = 'Phòng', S_USER = 'Thành viên', S_TRASH = 'Đã xoá';
 const HEAD_ITEM = ['id', 'Dữ liệu (không sửa)', 'Phòng', 'Chỗ cất', 'Hộp, túi', 'Tên đồ', 'Số lượng', 'Đơn vị', 'Hạn dùng', 'Cho mượn', 'Ghi chú', 'Cập nhật', 'Người sửa'];
 const HEAD_ROOM = ['id', 'Dữ liệu (không sửa)', 'Tên phòng'];
-const HEAD_USER = ['Tên', 'Mã PIN (6 số trở lên)'];
+const HEAD_USER = ['Tên', 'Mã PIN (6 số trở lên)', 'Email (để lấy lại PIN)'];
+const CODE_MIN = 10, MAX_MAIL = 3;
 const DAYS = 180, MAX_FAIL = 8, LOCK_MIN = 15, MAX_PHOTO = 6 * 1024 * 1024;
 
 /* ===== Cài đặt lần đầu ===== */
@@ -23,6 +24,7 @@ function setup() {
     if (n === S_ITEM || n === S_ROOM || n === S_TRASH) s.hideColumns(1, 2);
     if (n === S_USER) s.getRange(2, 1, 2, 2).setValues([['Tom', pin_()], ['Người nhà', pin_()]]);
   });
+  sh_(S_USER).getRange(1, 1, 1, HEAD_USER.length).setValues([HEAD_USER]).setFontWeight('bold');
   folder_();
   Logger.log('Xong. Mở trang tính "%s" để xem tên và mã PIN.', S_USER);
 }
@@ -41,8 +43,10 @@ function doPost(e) {
   try {
     const q = JSON.parse(e.postData.contents);
     if (q.a === 'login') return out_({ ok: true, r: login_(q) });
+    if (q.a === 'forgot') return out_({ ok: true, r: forgot_(q) });
+    if (q.a === 'reset') return out_({ ok: true, r: reset_(q) });
     const me = who_(q.t);
-    const f = { pull: pull_, write: write_, photo: photo_, upload: upload_, delphoto: delPhoto_, pin: changePin_, logout: logout_ }[q.a];
+    const f = { pull: pull_, write: write_, photo: photo_, upload: upload_, delphoto: delPhoto_, pin: changePin_, email: setEmail_, me: (q, m) => ({ name: m.name, email: mask_(m.email) }), logout: logout_ }[q.a];
     if (!f) throw err_('bad', 'Yêu cầu không hợp lệ.');
     return out_({ ok: true, r: f(q, me) });
   } catch (x) {
@@ -60,14 +64,15 @@ function lock_(fn) {
 /* ===== Đăng nhập ===== */
 function users_() {
   const s = sh_(S_USER), n = s.getLastRow();
-  return n < 2 ? [] : s.getRange(2, 1, n - 1, 2).getDisplayValues()
-    .map((r, i) => ({ name: r[0].trim(), pin: r[1].trim(), row: i + 2 })).filter(u => u.name && u.pin.length >= 6);
+  return n < 2 ? [] : s.getRange(2, 1, n - 1, 3).getDisplayValues()
+    .map((r, i) => ({ name: r[0].trim(), pin: r[1].trim(), email: r[2].trim(), row: i + 2 })).filter(u => u.name && u.pin.length >= 6);
 }
 function hash_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8)).replace(/=+$/, ''); }
 function same_(a, b) { return String(a).trim().normalize('NFC').toLowerCase() === String(b).trim().normalize('NFC').toLowerCase(); }
+function findUser_(v) { return String(v || '').trim() ? users_().find(x => same_(x.name, v) || (x.email && same_(x.email, v))) : null; }
 function login_(q) {
   return lock_(() => {
-    const c = CacheService.getScriptCache(), u = users_().find(x => same_(x.name, q.name || ''));
+    const c = CacheService.getScriptCache(), u = findUser_(q.name);
     const k = 'fail_' + (u ? u.row : 'x'), n = Number(c.get(k)) || 0;
     if (n >= MAX_FAIL) throw err_('locked', 'Nhập sai quá nhiều lần. Thử lại sau ' + LOCK_MIN + ' phút.');
     if (!u || u.pin !== String(q.pin || '').trim()) { c.put(k, String(n + 1), LOCK_MIN * 60); throw err_('login', 'Sai tên hoặc mã PIN.'); }
@@ -93,6 +98,48 @@ function changePin_(q, me) {
     sh_(S_USER).getRange(me.row, 2).setNumberFormat('@').setValue(n);
     const p = PropertiesService.getScriptProperties(), k = 't_' + hash_(q.t), o = JSON.parse(p.getProperty(k));
     o.p = hash_(n); p.setProperty(k, JSON.stringify(o));
+    return true;
+  });
+}
+function mask_(e) { return e ? e.replace(/^(.{1,2}).*(@.*)$/, '$1***$2') : ''; }
+function setEmail_(q, me) {
+  return lock_(() => {
+    if (String(q.pin || '').trim() !== me.pin) throw err_('login', 'Mã PIN hiện tại không đúng.');
+    const e = String(q.email || '').trim();
+    if (!/^[^\s@=+]+(\+[^\s@]+)?@[^\s@]+\.[^\s@]+$/.test(e) || e.length > 120) throw err_('login', 'Email chưa đúng.');
+    if (users_().some(u => u.row !== me.row && same_(u.email, e))) throw err_('login', 'Email này đã dùng cho người khác.');
+    sh_(S_USER).getRange(me.row, 3).setNumberFormat('@').setValue(e);
+    return mask_(e);
+  });
+}
+
+/* ===== Quên PIN: gửi mã 6 số về email đã đăng ký ===== */
+/* Luôn trả lời giống nhau, để người lạ không dò được ai có tài khoản */
+function forgot_(q) {
+  return lock_(() => {
+    const u = findUser_(q.name), c = CacheService.getScriptCache();
+    if (!u || !u.email) return true;
+    const k = 'mail_' + u.row, n = Number(c.get(k)) || 0;
+    if (n >= MAX_MAIL) return true;
+    c.put(k, String(n + 1), LOCK_MIN * 60);
+    const code = pin_();
+    MailApp.sendEmail({
+      to: u.email, name: 'Đồ đạc trong nhà', subject: 'Mã đặt lại PIN - Đồ đạc trong nhà',
+      body: 'Chào ' + u.name + ',\n\nMã đặt lại PIN của bạn là: ' + code + '\nMã có hiệu lực trong ' + CODE_MIN + ' phút.\n\nNếu bạn không yêu cầu, hãy bỏ qua email này. PIN cũ vẫn dùng được.'
+    });
+    c.put('code_' + u.row, JSON.stringify({ h: hash_(code), n: 0, e: Date.now() + CODE_MIN * 6e4 }), CODE_MIN * 60);
+    return true;
+  });
+}
+function reset_(q) {
+  return lock_(() => {
+    const u = findUser_(q.name), c = CacheService.getScriptCache(), k = u && 'code_' + u.row, o = u && JSON.parse(c.get(k) || 'null');
+    const n = String(q.pin || '').trim();
+    if (!/^\d{6,12}$/.test(n)) throw err_('login', 'PIN mới gồm 6 đến 12 chữ số.');
+    if (!o || o.e < Date.now() || o.n >= 5) throw err_('login', 'Mã không đúng hoặc đã hết hạn. Hãy bấm gửi lại mã.');
+    if (o.h !== hash_(String(q.code || '').trim())) { o.n++; c.put(k, JSON.stringify(o), CODE_MIN * 60); throw err_('login', 'Mã không đúng hoặc đã hết hạn. Hãy bấm gửi lại mã.'); }
+    sh_(S_USER).getRange(u.row, 2).setNumberFormat('@').setValue(n);
+    c.remove(k); c.remove('fail_' + u.row);
     return true;
   });
 }

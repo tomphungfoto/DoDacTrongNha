@@ -12,7 +12,7 @@ App web ghi lại đồ đạc trong nhà theo phòng, tủ, hộp. Cài đượ
 2. **Tiện ích mở rộng → Apps Script**. Xoá code mẫu, dán toàn bộ `src/Code.gs`, bấm **Lưu**.
 3. Bấm **⚙ Cài đặt dự án**, bật "Hiển thị tệp kê khai appsscript.json". Quay lại trình sửa, dán nội dung `src/appsscript.json`, bấm **Lưu**.
 4. Chọn hàm **setup**, bấm **Chạy**, cấp quyền. Quyền Drive chỉ dùng để lưu ảnh vào thư mục "Ảnh - Đồ đạc trong nhà".
-5. Mở lại bảng tính, trang **Thành viên**: sửa tên từng người, xem mã PIN. Thêm người thì thêm dòng, PIN từ 6 số.
+5. Mở lại bảng tính, trang **Thành viên**: sửa tên từng người, xem mã PIN. Thêm người thì thêm dòng, PIN từ 6 số. Điền cột **Email** để người đó tự lấy lại PIN khi quên.
 6. **Triển khai → Tuỳ chọn triển khai mới → Ứng dụng web**. Thực thi dưới dạng: **Tôi**. Người có quyền truy cập: **Bất kỳ ai**. Chép link kết thúc bằng `/exec`.
 
 ## Bước 2: Nối app với dữ liệu
@@ -37,4 +37,5 @@ Bản cũ → **Tổng quan** → cuối trang → **Sao lưu kèm ảnh**. Bả
 - Không sửa trang "Đồ đạc" và "Phòng" trực tiếp trong bảng tính: app đọc dữ liệu từ cột ẩn. Sửa trong app.
 - Món đã xoá được chép sang trang "Đã xoá".
 - Cập nhật `Code.gs`: dán code mới, Lưu, rồi **Triển khai → Quản lý các bản triển khai → ✏️ → Phiên bản mới**. Link giữ nguyên.
+- Quên PIN: màn hình Log in → **Quên mã PIN?**. Mã 6 số gửi về email, dùng trong 10 phút.
 - Biểu tượng: Lucide (giấy phép ISC).

@@ -114,15 +114,29 @@
     if (!API_URL) { L.showModal(); $("lm").textContent = "App chưa nối với Google Sheet. Cần điền link Apps Script vào tệp config.js."; $("lb").disabled = true; return; }
     if (tok) { openGate(); pull(); } else L.showModal();
     $("lf").onsubmit = async e => {
-      e.preventDefault(); $("lb").disabled = true; $("lb").textContent = "Đang vào…"; $("lm").textContent = "";
+      e.preventDefault(); $("lb").disabled = true; $("lb").textContent = "Đang log in…"; $("lm").textContent = "";
       try {
         const r = await api("login", { name: $("ln").value, pin: $("lp").value });
         tok = r.t; put("tok", tok); put("name", r.name); $("lp").value = ""; L.close(); openGate(); pull();
       } catch (x) { $("lm").textContent = x.message; }
-      $("lb").disabled = false; $("lb").textContent = "Vào app";
+      $("lb").disabled = false; $("lb").textContent = "Log in";
     };
+    /* Quên PIN */
+    const step = n => { $("lf").hidden = n > 0; $("ff").hidden = n !== 1; $("rf").hidden = n !== 2; $("lm").textContent = $("fm").textContent = $("rm").textContent = ""; };
+    const run = async (b, m, fn) => { b.disabled = true; m.textContent = ""; try { await fn(); } catch (x) { m.textContent = x.message; } b.disabled = false; };
+    $("lq").onclick = () => { step(1); $("fn").value = $("ln").value; $("fn").focus(); };
+    $("fb").onclick = $("rb").onclick = () => step(0);
+    const send = () => api("forgot", { name: $("fn").value });
+    $("ff").onsubmit = e => { e.preventDefault(); run($("fs"), $("fm"), async () => { await send(); step(2); $("rc").focus(); }); };
+    $("rs").onclick = () => run($("rs"), $("rm"), async () => { await send(); $("rm").textContent = "Đã gửi lại. Dùng mã trong email mới nhất."; });
+    $("rf").onsubmit = e => { e.preventDefault(); run($("rok"), $("rm"), async () => {
+      if ($("rp").value !== $("rp2").value) throw { message: "Hai lần nhập PIN chưa giống nhau." };
+      await api("reset", { name: $("fn").value, code: $("rc").value, pin: $("rp").value });
+      $("ln").value = $("fn").value; $("rc").value = $("rp").value = $("rp2").value = ""; step(0); $("lm").textContent = "Đã đổi PIN. Mời log in bằng PIN mới."; $("lp").focus();
+    }); };
     const A = $("acc"), msg = m => $("am").textContent = m;
-    $("me").onclick = () => { $("an").textContent = "Đang dùng: " + (get("name") || ""); msg(""); A.showModal(); };
+    $("me").onclick = () => { $("an").textContent = "Đang dùng: " + (get("name") || ""); msg(""); A.showModal(); $("ae").textContent = ""; api("me").then(r => $("ae").textContent = r.email ? "Email lấy lại PIN: " + r.email : "Chưa có email để lấy lại PIN khi quên. Hãy thêm bên dưới.").catch(() => {}); };
+    $("aef").onsubmit = async e => { e.preventDefault(); try { const m = await api("email", { pin: $("aep").value, email: $("aem").value }); $("aep").value = $("aem").value = ""; $("ae").textContent = "Email lấy lại PIN: " + m; msg("Đã lưu email."); } catch (x) { msg(x.message); } };
     $("ax").onclick = () => A.close();
     $("ab").onclick = async () => { msg("Đang gom ảnh…"); try { await window.BACKUP(); msg("Đã tạo bản sao lưu."); } catch (e) { msg(e.message || "Chưa tạo được bản sao lưu."); } };
     $("ai").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { const [n, s] = await restore(f, msg); msg(`Đã nhập ${n} món${s ? `, bỏ qua ${s} món đã có sẵn` : ""}.`); } catch (x) { msg((x.message || "Chưa nhập được.") + " Có thể chọn lại tệp để nhập tiếp, không bị trùng."); } };

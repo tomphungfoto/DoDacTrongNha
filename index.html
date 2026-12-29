@@ -170,18 +170,32 @@ details{border:1px solid var(--line);border-radius:12px;background:var(--card);p
   </form>
 </dialog>
 
-<style>#login{margin:auto;border-radius:20px;width:min(420px,calc(100% - 32px))}#login form{padding:24px}#login h2{font-size:24px}#login p,#an{color:var(--mute);font-size:15px}#login::backdrop{background:var(--bg)}#acc form,#acc .bd2{padding:16px;display:grid;gap:12px}#am{font-size:15px;font-weight:500}#am:empty{display:none}</style>
+<style>#login{margin:auto;border-radius:20px;width:min(420px,calc(100% - 32px))}#login form{padding:24px}#login h2{font-size:24px}#login p,#an{color:var(--mute);font-size:15px}#login::backdrop{background:var(--bg)}#aef,#apf,#acc .bd2{padding:16px;display:grid;gap:12px}#am{font-size:15px;font-weight:500}#am:empty,#ae:empty{display:none}#ae{font-size:15px;color:var(--mute)}.lk{border:0;background:none;color:var(--pri)}</style>
 <dialog id="login" aria-labelledby="lh"><form id="lf">
   <div><h2 id="lh">Đồ đạc trong nhà</h2><p>Nhập tên và mã PIN để xem đồ trong nhà.</p></div>
-  <label>Tên<input id="ln" autocomplete="username" required></label>
+  <label>Tên hoặc email<input id="ln" autocomplete="username" required></label>
   <label>Mã PIN<input id="lp" type="password" inputmode="numeric" autocomplete="current-password" required></label>
-  <div class="err" id="lm" role="alert"></div><button class="pri" id="lb">Vào app</button>
+  <div class="err" id="lm" role="alert"></div><button class="pri" id="lb">Log in</button>
+  <button type="button" id="lq" class="lk">Quên mã PIN?</button>
+</form>
+<form id="ff" hidden>
+  <div><h2>Quên mã PIN</h2><p>Nhập tên hoặc email đã đăng ký. App gửi mã 6 số về email đó.</p></div>
+  <label>Tên hoặc email<input id="fn" autocomplete="username" required></label>
+  <div class="err" id="fm" role="alert"></div><button class="pri" id="fs">Gửi mã về email</button><button type="button" id="fb" class="lk">Quay lại Log in</button>
+</form>
+<form id="rf" hidden>
+  <div><h2>Đặt mã PIN mới</h2><p>Nếu tài khoản có email, mã đã được gửi và dùng được trong 10 phút. Không thấy thì xem cả mục Spam.</p></div>
+  <label>Mã trong email<input id="rc" inputmode="numeric" autocomplete="one-time-code" required></label>
+  <label>PIN mới (6 đến 12 số)<input id="rp" type="password" inputmode="numeric" autocomplete="new-password" required></label>
+  <label>Nhập lại PIN mới<input id="rp2" type="password" inputmode="numeric" autocomplete="new-password" required></label>
+  <div class="err" id="rm" role="alert"></div><button class="pri" id="rok">Đổi mã PIN</button><button type="button" id="rs">Gửi lại mã</button><button type="button" id="rb" class="lk">Quay lại Log in</button>
 </form></dialog>
 <dialog id="acc" aria-labelledby="ah"><div class="dh"><h2 id="ah">Tài khoản và sao lưu</h2><button type="button" id="ax" aria-label="Đóng">✕</button></div>
-  <div class="bd2"><div id="an"></div><div id="am" role="status"></div>
+  <div class="bd2"><div id="an"></div><div id="ae"></div><div id="am" role="status"></div>
     <button type="button" id="ab">Tạo bản sao lưu kèm ảnh</button>
     <label class="pick1">Nhập từ bản sao lưu<input type="file" id="ai" accept=".json,application/json"></label>
     <button type="button" id="al" class="danger">Đăng xuất khỏi máy này</button></div>
+  <form id="aef" style="border-top:1px solid var(--line)"><label>Email để lấy lại PIN<input id="aem" type="email" autocomplete="email" required></label><label>PIN hiện tại<input id="aep" type="password" inputmode="numeric" autocomplete="current-password" required></label><button>Lưu email</button></form>
   <form id="apf" style="border-top:1px solid var(--line)"><label>PIN hiện tại<input id="ao" type="password" inputmode="numeric" autocomplete="current-password" required></label><label>PIN mới (6 đến 12 số)<input id="ap" type="password" inputmode="numeric" autocomplete="new-password" required></label><button>Đổi mã PIN</button></form>
 </dialog>
 
