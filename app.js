@@ -79,11 +79,11 @@
   };
 
   /* Lưu tệp về máy */
-  const downloads = { save: async ({ filename, data }) => {
-    const f = new File([data], filename, { type: /json$/.test(filename) ? "application/json" : "text/csv" });
+  window.SHAREFILE = async f => {
     if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === "AbortError") return; } }
-    const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  } };
+    const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  };
+  const downloads = { save: ({ filename, data }) => window.SHAREFILE(new File([data], filename, { type: /json$/.test(filename) ? "application/json" : "text/csv" })) };
 
   window.claude = { use: async n => { await gate; return { db, assets, downloads }[n] || null; } };
 
@@ -93,7 +93,7 @@
     if (b?.app !== "do-dac" || !Array.isArray(b.items) || !Array.isArray(b.rooms)) throw { message: "Tệp này không phải bản sao lưu." };
     await pull(); if (!live) throw { message: "Không kết nối được. Kiểm tra mạng rồi thử lại." };
     const map = {}, rooms = [];
-    for (const { id, ...d } of b.rooms) { const same = st.rooms.find(r => r.id === id || r.name === d.name); if (same) map[id] = same.id; else { map[id] = id; rooms.push({ op: "set", path: "rooms/" + id, data: d }); } }
+    for (const { id, ...d } of b.rooms) { const same = st.rooms.find(r => r.id === id || r.name === d.name); if (same) { map[id] = same.id; const t = Object.fromEntries(Object.entries(d).filter(([k, v]) => k.startsWith("q_") && v && !same[k])); if (Object.keys(t).length) rooms.push({ op: "update", path: "rooms/" + same.id, data: t }); } else { map[id] = id; rooms.push({ op: "set", path: "rooms/" + id, data: d }); } }
     if (rooms.length) await write(rooms);
     const add = b.items.filter(i => !st.items.some(x => x.id === i.id)), pics = {}; let n = 0;
     for (const { id, ...d } of add) {
