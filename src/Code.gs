@@ -5,9 +5,9 @@
  */
 const TZ = 'Asia/Ho_Chi_Minh';
 const S_ITEM = 'Đồ đạc', S_ROOM = 'Phòng', S_USER = 'Thành viên', S_TRASH = 'Đã xoá';
-const HEAD_ITEM = ['id', 'Dữ liệu (không sửa)', 'Phòng', 'Chỗ cất', 'Hộp, túi', 'Tên đồ', 'Số lượng', 'Đơn vị', 'Hạn dùng', 'Cho mượn', 'Ghi chú', 'Cập nhật', 'Người sửa'];
+const HEAD_ITEM = ['id', 'Dữ liệu (không sửa)', 'Phòng', 'Chỗ cất', 'Hộp, túi', 'Tên đồ', 'Số lượng', 'Đơn vị', 'Hạn dùng', 'Cho mượn', 'Ghi chú', 'Cập nhật', 'Người sửa', 'Giá (chỉ người có quyền thấy)'];
 const HEAD_ROOM = ['id', 'Dữ liệu (không sửa)', 'Tên phòng'];
-const HEAD_USER = ['Tên', 'Mã PIN (6 số trở lên)', 'Email (để lấy lại PIN)'];
+const HEAD_USER = ['Tên', 'Mã PIN (6 số trở lên)', 'Email (để lấy lại PIN)', 'Xem giá (TRUE nếu được xem)'];
 const CODE_MIN = 10, MAX_MAIL = 3;
 const DAYS = 180, MAX_FAIL = 8, LOCK_MIN = 15, MAX_PHOTO = 6 * 1024 * 1024;
 
@@ -25,6 +25,10 @@ function setup() {
     if (n === S_USER) s.getRange(2, 1, 2, 2).setValues([['Tom', pin_()], ['Người nhà', pin_()]]);
   });
   sh_(S_USER).getRange(1, 1, 1, HEAD_USER.length).setValues([HEAD_USER]).setFontWeight('bold');
+  [S_ITEM, S_TRASH].forEach(n => sh_(n).getRange(1, 1, 1, HEAD_ITEM.length).setValues([HEAD_ITEM]).setFontWeight('bold'));
+  // Lần đầu có cột quyền: chỉ người ở dòng đầu tiên được xem giá
+  const us = users_();
+  if (us.length && !us.some(u => u.raw)) us.forEach((u, i) => sh_(S_USER).getRange(u.row, 4).setNumberFormat('@').setValue(i ? 'FALSE' : 'TRUE'));
   folder_();
   Logger.log('Xong. Mở trang tính "%s" để xem tên và mã PIN.', S_USER);
 }
@@ -64,8 +68,8 @@ function lock_(fn) {
 /* ===== Đăng nhập ===== */
 function users_() {
   const s = sh_(S_USER), n = s.getLastRow();
-  return n < 2 ? [] : s.getRange(2, 1, n - 1, 3).getDisplayValues()
-    .map((r, i) => ({ name: r[0].trim(), pin: r[1].trim(), email: r[2].trim(), row: i + 2 })).filter(u => u.name && u.pin.length >= 6);
+  return n < 2 ? [] : s.getRange(2, 1, n - 1, 4).getDisplayValues()
+    .map((r, i) => ({ name: r[0].trim(), pin: r[1].trim(), email: r[2].trim(), raw: r[3].trim(), see: /^(true|có|co|x|1|yes)$/i.test(r[3].trim().normalize('NFC')), row: i + 2 })).filter(u => u.name && u.pin.length >= 6);
 }
 function hash_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8)).replace(/=+$/, ''); }
 function same_(a, b) { return String(a).trim().normalize('NFC').toLowerCase() === String(b).trim().normalize('NFC').toLowerCase(); }
@@ -153,10 +157,13 @@ function rows_(n) {
 }
 function docs_(n) { return rows_(n).filter(r => r.id).map(r => { try { return Object.assign(JSON.parse(r.json), { id: r.id }); } catch (e) { return null; } }).filter(Boolean); }
 function rev_() { return Number(PropertiesService.getScriptProperties().getProperty('rev')) || 0; }
-function pull_(q) {
+/* Người không có quyền xem giá thì máy chủ bỏ hẳn giá trước khi gửi */
+function pull_(q, me) {
   const r = rev_();
-  if (q.rev === r) return { rev: r };
-  return { rev: r, rooms: docs_(S_ROOM), items: docs_(S_ITEM) };
+  if (q.rev === r && q.see === me.see) return { rev: r, see: me.see };
+  const items = docs_(S_ITEM);
+  if (!me.see) items.forEach(i => delete i.price);
+  return { rev: r, see: me.see, rooms: docs_(S_ROOM), items: items };
 }
 /* Chữ bắt đầu bằng = hoặc + có thể bị Sheet hiểu là công thức */
 function cell_(v) { v = v === undefined || v === null ? '' : String(v); return /^[=+\-@']/.test(v) ? ' ' + v : v; }
@@ -177,19 +184,25 @@ function write_(q, me) {
       const n = o.room ? S_ROOM : S_ITEM, s = sh_(n), L = load(n), i = L.findIndex(r => r.id === o.id);
       if (o.op === 'delete') {
         if (i < 0) return;
-        if (!o.room) { const h = HEAD_ITEM.length; sh_(S_TRASH).appendRow(s.getRange(L[i].row, 1, 1, h).getDisplayValues()[0].map(cell_)); }
+        if (!o.room) { const h = HEAD_ITEM.length; sh_(S_TRASH).appendRow(s.getRange(L[i].row, 1, 1, h).getDisplayValues()[0].map(cell_)); delete cache[S_TRASH]; }
         s.deleteRow(L[i].row);
         const cut = L[i].row; L.splice(i, 1); L.forEach(r => { if (r.row > cut) r.row--; });
         return;
       }
       if (o.op === 'update' && i < 0) throw err_('gone', 'Món này đã bị xoá ở máy khác.');
-      const d = o.op === 'update' ? Object.assign(JSON.parse(L[i].json), o.data) : Object.assign({}, o.data);
+      const d = Object.assign(o.op === 'update' ? JSON.parse(L[i].json) : {}, o.data);
       delete d.id;
+      if (!o.room && !me.see) {
+        // Không có quyền thì không sửa được giá: giữ giá cũ, kể cả khi hoàn tác món vừa xoá
+        const old = i >= 0 ? L[i] : load(S_TRASH).filter(r => r.id === o.id).pop();
+        const v = old && JSON.parse(old.json).price;
+        if (v) d.price = v; else delete d.price;
+      }
       const json = JSON.stringify(d);
       if (json.length > 45000) throw err_('bad', 'Nội dung quá dài.');
       if (o.room) names[o.id] = d.name;
       const vals = o.room ? [o.id, json, cell_(d.name)]
-        : [o.id, json, cell_(names[d.room]), cell_(d.spot), cell_(d.box), cell_(d.name), cell_(d.qty), cell_(d.unit), cell_(d.exp), cell_(d.lent), cell_(d.note), Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm'), cell_(me.name)];
+        : [o.id, json, cell_(names[d.room]), cell_(d.spot), cell_(d.box), cell_(d.name), cell_(d.qty), cell_(d.unit), cell_(d.exp), cell_(d.lent), cell_(d.note), Utilities.formatDate(new Date(), TZ, 'dd/MM/yyyy HH:mm'), cell_(me.name), cell_(d.price)];
       let row = i >= 0 ? L[i].row : s.getLastRow() + 1;
       if (row > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 200);
       s.getRange(row, 1, 1, vals.length).setNumberFormat('@').setValues([vals]);

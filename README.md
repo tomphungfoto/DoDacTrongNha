@@ -38,5 +38,6 @@ Bản cũ → **Tổng quan** → cuối trang → **Sao lưu kèm ảnh**. Bả
 - Món đã xoá được chép sang trang "Đã xoá".
 - Cập nhật `Code.gs`: dán code mới, Lưu, rồi **Triển khai → Quản lý các bản triển khai → ✏️ → Phiên bản mới**. Link giữ nguyên.
 - Nhãn QR: vào một phòng → nút **QR** cạnh tên tủ hoặc hộp, hoặc **In nhãn QR** để in cả phòng. Quét bằng nút quét trong ô tìm kiếm, hoặc bằng camera điện thoại. Đổi tên, chuyển chỗ thì dùng nút **Đổi tên, chuyển chỗ** trong nhãn để mã cũ vẫn đúng.
+- Giá: chỉ người có **TRUE** ở cột "Xem giá" trong trang Thành viên mới thấy. Người khác không nhận được dữ liệu giá. Không ghi giá trong ô Ghi chú, vì ghi chú ai cũng đọc được.
 - Quên PIN: màn hình Log in → **Quên mã PIN?**. Mã 6 số gửi về email, dùng trong 10 phút.
 - Biểu tượng: Lucide (ISC). Tạo mã QR: qrcode-generator (MIT). Đọc mã QR: jsQR (Apache 2.0).

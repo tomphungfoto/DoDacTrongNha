@@ -25,8 +25,8 @@
     if (pulling || !tok) return pulling;
     return pulling = (async () => {
       try {
-        const r = await api("pull", { rev: st.rev }), was = live; live = true; lastSync = Date.now();
-        if (r.items) { if (r.rev >= st.rev) { st = r; keep(); } fire(); } else if (!was) fire();
+        const r = await api("pull", { rev: st.rev, see: !!st.see }), was = live; live = true; lastSync = Date.now();
+        if (r.items) { if (r.see !== st.see) st.rev = -2; if (r.rev >= st.rev) { st = r; keep(); } fire(); } else if (!was) fire();
       } catch (e) { live = false; }
       badge(); pulling = null;
     })();
@@ -44,6 +44,7 @@
     if (r.rev === st.rev + 1) st.rev = r.rev; else { st.rev = -1; setTimeout(pull, 50); }
     keep(); fire();
   }
+  window.SEE = () => st.see === true;
   const db = {
     bulk: write,
     doc: path => ({ set: data => write([{ op: "set", path, data }]), update: data => write([{ op: "update", path, data }]), delete: () => write([{ op: "delete", path }]) }),
@@ -135,8 +136,9 @@
       $("ln").value = $("fn").value; $("rc").value = $("rp").value = $("rp2").value = ""; step(0); $("lm").textContent = "Đã đổi PIN. Mời log in bằng PIN mới."; $("lp").focus();
     }); };
     const A = $("acc"), msg = m => $("am").textContent = m;
-    $("me").onclick = () => { $("an").textContent = "Đang dùng: " + (get("name") || ""); msg(""); A.showModal(); $("ae").textContent = ""; api("me").then(r => $("ae").textContent = r.email ? "Email lấy lại PIN: " + r.email : "Chưa có email để lấy lại PIN khi quên. Hãy thêm bên dưới.").catch(() => {}); };
+    $("me").onclick = () => { $("an").textContent = "Đang dùng: " + (get("name") || ""); msg(""); A.showModal(); const n = window.PRICES?.() || 0; $("apr").hidden = !n; $("apr").textContent = `Tách giá khỏi ghi chú (${n} món)`; $("ae").textContent = ""; api("me").then(r => $("ae").textContent = r.email ? "Email lấy lại PIN: " + r.email : "Chưa có email để lấy lại PIN khi quên. Hãy thêm bên dưới.").catch(() => {}); };
     $("aef").onsubmit = async e => { e.preventDefault(); try { const m = await api("email", { pin: $("aep").value, email: $("aem").value }); $("aep").value = $("aem").value = ""; $("ae").textContent = "Email lấy lại PIN: " + m; msg("Đã lưu email."); } catch (x) { msg(x.message); } };
+    $("apr").onclick = async () => { $("apr").disabled = true; msg("Đang tách…"); try { msg(`Đã chuyển giá của ${await window.PRICES(true)} món sang ô Giá.`); $("apr").hidden = true; } catch (e) { msg(e.message || "Chưa làm được."); } $("apr").disabled = false; };
     $("ax").onclick = () => A.close();
     $("ab").onclick = async () => { msg("Đang gom ảnh…"); try { await window.BACKUP(); msg("Đã tạo bản sao lưu."); } catch (e) { msg(e.message || "Chưa tạo được bản sao lưu."); } };
     $("ai").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { const [n, s] = await restore(f, msg); msg(`Đã nhập ${n} món${s ? `, bỏ qua ${s} món đã có sẵn` : ""}.`); } catch (x) { msg((x.message || "Chưa nhập được.") + " Có thể chọn lại tệp để nhập tiếp, không bị trùng."); } };
